@@ -1,32 +1,16 @@
 # Dish Brain Pong
 
-A tiny Pong game where **nobody controls the paddle** — a single
-learning neuron in a virtual petri dish teaches itself to play.
+A Pong game where a single learning neuron controls the paddle. You do not
+play it. You run it and watch the paddle get better: it misses almost
+everything at first, returns most balls after a few hundred trials, and
+eventually reaches the 16 hit cap in most rallies.
 
-You don't write any strategy. You just watch: at first it misses almost
-everything, then after a few hundred tries it starts returning the ball,
-and eventually it plays *perfect rallies* over and over.
+The whole project is one file, `dish_pong.py`, using only the Python
+standard library.
 
-Everything lives in **one Python file** (`dish_pong.py`) and uses only
-Python's built-in libraries — there is nothing extra to install.
+## Run it
 
----
-
-## Quick start
-
-### What you need
-
-- **Python 3.10 or newer** — that's it. No `pip install`, no accounts.
-- A keyboard (for pause / speed / quit).
-
-Check your version by opening a terminal (PowerShell on Windows,
-Terminal on Mac/Linux) and typing:
-
-```powershell
-python --version
-```
-
-### Run the game
+You need Python 3.10 or newer. There is nothing to install with pip.
 
 ```powershell
 git clone https://github.com/DarkLight01/dish-brain-pong.git
@@ -34,183 +18,232 @@ cd dish-brain-pong
 python dish_pong.py
 ```
 
-A window opens and the brain starts learning immediately.
-Press **5** or **6** to speed time up. Give it a minute at high speed and
-watch the numbers on the right-hand panel climb.
+No Git? Use the green Code button on GitHub and pick Download ZIP, unzip
+the folder, then run `python dish_pong.py` from a terminal in that folder.
+On Windows, `py dish_pong.py` also works if `python` does not.
 
-> **No Git?** On the GitHub page, click the green **Code** button →
-> **Download ZIP**, unzip it, open a terminal in the unzipped folder, and
-> run `python dish_pong.py`.
+The window opens with the brain already learning. Press `6` to run at
+32x speed and watch the panel on the right.
 
-> **Windows tip:** if `python` doesn't work, try the `py` launcher instead:
-> `py dish_pong.py`
+## Controls
 
----
+You control time, not the paddle.
 
-## How to play (watch, mostly)
-
-You don't control the paddle — that's the point. Your keys control *time*:
-
-| Key | What it does |
+| Key | Effect |
 | --- | --- |
-| `1` `2` `3` `4` `5` `6` | Speed: 1x, 2x, 4x, 8x, 16x, 32x (starts at 8x) |
-| `Space` | Pause / resume |
-| `R` | Throw this brain away and grow a fresh one |
-| `M` | Mute / unmute |
+| `1` to `6` | Speed: 1x, 2x, 4x, 8x, 16x, 32x |
+| `Space` | Pause or resume |
+| `R` | New random brain |
+| `M` | Mute or unmute |
 | `Esc` | Quit |
 
-**Try this:** press `6` (32x) and wait about 30 seconds. The `avg rally`
-number will climb from near 0 to almost 16, and `perfect %` will shoot up.
+Panel stats:
 
----
+- `trial`: balls served so far.
+- `hits / ball`: hits in the current rally.
+- `best rally`: best rally ever, shown as `x / 16`. A rally ends at
+  16 hits, so this number cannot go higher. It is a cap, not a measure
+  of progress.
+- `perfect %`: share of the last 120 rallies that reached 16 hits.
+  This is the number to watch. It normally climbs from 0% to somewhere
+  in the 80 to 98% range.
+- `avg rally`: running average rally length. It approaches 16 once the
+  brain has solved the game.
+- `noise`: average spread of the candidate wirings, multiplied by the
+  current exploration amount. It starts high and drops near zero.
 
-## Reading the panel
-
-| Stat | Meaning |
-| --- | --- |
-| `trial` | How many balls have been served so far |
-| `hits / ball` | Hits in the rally happening right now |
-| `best rally` | Best rally ever. It shows `x / 16` because **16 is the max** — reaching 16 hits ends the rally as a *perfect rally*, so it can never display more than 16 |
-| `perfect %` | Share of recent rallies that hit the perfect 16. **This is the real progress bar** — it climbs from 0% to 80–98% |
-| `avg rally` | Running average rally length. Headed for 16.0 when the brain has mastered the game |
-| `noise` | How much the brain is still experimenting. High while learning, drops close to 0 once it settles on a solution |
-
-So if `best rally` sits at `16 / 16` forever, that's not a bug — it's the
-ceiling. Watch `perfect %` and `avg rally`: those keep improving.
-
----
-
-## Train without the window
-
-Prefer numbers over animation? Run headless in the console:
+## Training in the console
 
 ```powershell
 python dish_pong.py --train 600
+python dish_pong.py --train 600 --seed 42
 ```
 
-Example output:
+`--train N` runs N trials without a window and prints progress every
+50 trials. `--seed` sets the random starting brain, which makes runs
+repeatable.
 
-```text
-trial   50 | avg  1.38 | best  6/16 | perfect   0% | gen   3
-trial  400 | avg 15.54 | best 16/16 | perfect  64% | gen  12
-done 400 trials in 2.2s | avg 15.54 | best 16/16 | perfect 64% | weights ...
-```
+## How learning works
 
-Options:
+The neuron has 5 inputs and 5 weights. Each round of testing
+(a "generation") tries 8 candidate wirings. Each candidate plays
+4 balls, one for each of the 4 fixed serve types in `TRAIN_LAUNCHES`.
+Candidate 1 is always the best wiring found so far; the other 7 are
+random variations around the current average wiring.
 
-| Command | Meaning |
-| --- | --- |
-| `--train 600` | Run 600 trials, print progress every 50 |
-| `--seed 42` | Pick a different starting brain (same seed = same run, handy for experiments) |
+After each generation the top 3 candidates are averaged together to
+form the new average wiring. Bad candidates are dropped. This repeats
+for as long as the game runs.
 
----
+One detail matters: exploration shrinks only when the best wiring is
+already close to a perfect score across all 4 serve types. A wiring
+that handles just one serve type scores around 4, so it does not
+trigger the shrink. It keeps searching instead of locking onto a
+specialist solution early.
 
-## How does it learn? (the simple version)
+## The math
 
-Think of it like evolution in a dish:
+`clip(u, a, b)` below means: clamp `u` so it stays between `a` and `b`.
 
-1. **The brain has 5 senses** ("synapses"): where the ball is relative to
-   the paddle, how fast the ball moves vertically, how far away it is,
-   an anticipation term, and a constant bias. It turns those into one
-   number: move up or down, and how hard.
+### What the neuron sees
 
-2. **It guesses.** Every so often the dish tries a small group
-   (*population*) of candidate wirings — 8 guesses, each played for
-   4 balls. Candidate #1 is always the best wiring found so far.
+Let $y_p$ be the paddle centre height, $x_p$ the paddle centre x
+position, and $(x_b, y_b)$, $(v_x, v_y)$ the ball position and velocity.
+The inputs are:
 
-3. **Good guesses calm the cell; bad ones add noise.** Hits keep the
-   wiring that made them. Misses mean "that guess was bad", so the dish
-   mixes up something new to try next.
+$$
+d_y = \frac{y_b - y_p}{300}, \qquad
+\hat{v}_y = \frac{v_y}{500}, \qquad
+d_x = \frac{x_b - x_p}{680}
+$$
 
-4. **The best guesses get mixed together.** The top 3 wirings are averaged
-   into one improved brain ("consolidation"). Repeat.
+$$
+\mathbf{x} =
+\big[
+\operatorname{clip}(d_y, -1, 1),\
+\operatorname{clip}(\hat{v}_y, -1, 1),\
+\operatorname{clip}(d_x, 0, 1),\
+\operatorname{clip}(\hat{v}_y d_x, -1, 1),\
+1
+\big]
+$$
 
-5. **It calms down when it gets good.** Once a wiring is nearly perfect
-   across *all* kinds of serves, the dish stops experimenting wildly and
-   plays close to its best solution. That's why the average rally settles
-   near 16 instead of bouncing around 12 forever.
+The fourth term, $\hat{v}_y d_x$, is an anticipation term: vertical speed
+scaled by distance. The constant 1 is the bias input.
 
-That's the whole trick — no neural-network libraries, no datasets, just
-try → measure → keep the good parts → repeat. This style of learning is
-called **evolutionary / neuroevolution**: instead of teaching the brain
-with calculus, you breed better brains over generations.
+### How the neuron moves the paddle
 
-### A note on "stuck at 16"
+The neuron is leaky, meaning its internal state $v$ fades over time
+instead of remembering forever:
 
-A rally ends at 16 hits (a perfect rally), and the ball is already at its
-top speed well before that — so 16 is effectively a solved game. If you'd
-rather have endless rallies, raise `MAX_HITS` near the top of
-`dish_pong.py` (try `40`).
+$$
+z = \mathbf{w} \cdot \mathbf{x} = \sum_{j=1}^{5} w_j x_j
+$$
 
----
+$$
+v_t = \lambda v_{t-1} + (1 - \lambda) z,
+\qquad
+\lambda = e^{-dt/\tau}, \quad \tau = 0.06\text{ s}, \quad dt = \tfrac{1}{120}\text{ s}
+$$
 
-## Things to try changing
+$$
+a_t = \tanh(v_t) \in (-1, 1)
+$$
 
-Open `dish_pong.py` in any text editor. These knobs are near the top:
+At the default step, $\lambda = e^{-1/7.2} \approx 0.87$, so about 87% of
+the previous state carries into each step. The paddle then moves by
 
-| Setting | Try this | Effect |
-| --- | --- | --- |
-| `MAX_HITS = 16` | `40` | Longer rallies before a "perfect" |
-| `BALL_SPEED = 500.0` | `350` / `650` | Slower / faster ball overall |
-| `PADDLE_H = 84` | `60` / `110` | Smaller / bigger paddle (harder / easier) |
-| `TRAIN_LAUNCHES = [...]` | Add more angles/heights | Brain must handle more serve types |
-| `BALL_RAMP = 1.06` | `1.01` / `1.12` | Ball speeds up slower / faster after each hit |
+$$
+y_{\text{top}} \leftarrow y_{\text{top}} + a_t \cdot 430 \cdot dt
+$$
 
-Press `R` in the game after changing anything to start a fresh brain
-with the new settings.
+and is clamped so it stays on screen.
 
----
+### How the ball bounces
 
-## Project structure
+Serve speed is 500. On each paddle hit the speed grows by 6%, capped
+at 1000. Where the ball hits the paddle sets the bounce angle. With
+$o$ the hit offset from the paddle centre, normalised by the half
+paddle height of 42:
 
-```text
-dish-brain-pong/
-├── dish_pong.py   <- the entire game + brain (one file, stdlib only)
-├── README.md      <- you are here
-└── LICENSE        <- MIT
-```
+$$
+o = \operatorname{clip}\left(\frac{y_b - y_p}{42}, -1, 1\right),
+\qquad
+\phi = 0.85\,o
+$$
 
-Inside `dish_pong.py`:
+$$
+s' = \min\left(1000,\ 1.06 \sqrt{v_x^2 + v_y^2}\right),
+\qquad
+v_x' = s' \cos\phi, \qquad
+v_y' = s' \sin\phi
+$$
 
-- `Brain` — the neuron: its 5 weights, the candidate guesses, and the
-  "keep the best, mix the top 3, calm down over time" learning loop.
-- `Sim` — the physics: ball movement, wall bounces, paddle hits, misses.
-- `GameApp` — the window, panel, graph, sounds, and keyboard controls.
+A centre hit ($o = 0$) sends the ball straight back. An edge hit
+($o = \pm 1$) sends it off at about $0.85$ radians, roughly 49 degrees.
 
----
+Speed after $n$ hits in a rally is $s_n = \min(1000, 500 \cdot 1.06^n)$,
+which reaches the 1000 cap at around hit 12.
 
-## Troubleshooting
+### Scoring a candidate
 
-**`python` is not recognized / opens the Microsoft Store**
-Install Python from [python.org](https://www.python.org/downloads/) and
-tick **"Add python.exe to PATH"** during setup. On Windows you can also
-use `py dish_pong.py`.
+Each ball scores its hit count, plus a small bonus for a close miss.
+If $g$ is the vertical distance between ball and paddle centre when
+the ball reaches the paddle plane:
 
-**The window flashes and closes immediately**
-You are probably running an old Python. `python --version` and upgrade
-to 3.10+. Running from a terminal (instead of double-clicking) will also
-show you the error message.
+$$
+f = \text{hits} + 0.7 \max\left(0,\ 1 - \frac{g}{600}\right)
+$$
 
-**It's learning too slowly / too fast**
-Press `1`–`6` in the game. `6` is 32x speed. `Space` pauses.
+A candidate's score $S$ is the mean of $f$ over its 4 serves. The best
+possible score is $16 + 0.7 = 16.7$.
 
-**No sound**
-Sound is a small extra: it uses Windows' built-in sound player, so on
-Mac/Linux the game simply plays silently. Press `M` if it's too noisy.
+New candidates are sampled from the current mean wiring $\mu$ with
+spread $\sigma_j$ per weight, scaled by the exploration amount:
 
-**`ModuleNotFoundError: tkinter` (Linux)**
-Tkinter ships with Python on Windows/Mac, but some Linux installs need it
-separately, e.g. `sudo apt install python3-tk`, then run it again.
+$$
+w_j = \mu_j + \sigma_j \cdot \text{explore} \cdot \varepsilon_j,
+\qquad \varepsilon_j \sim \mathcal{N}(0, 1)
+$$
 
-**The brain seems "stuck"**
-Two things to check: `best rally` is *supposed* to max out at 16 — watch
-`perfect %` instead. And every brain is born random, so press `R` for a
-fresh start; most brains master the game within ~400 trials.
+After scoring, the new mean wiring is the average of the top 3
+candidates, and the spread is updated from how much those top 3
+disagree with each other:
 
----
+$$
+\mu_j^{\text{new}} = \frac{1}{3} \sum_{k=1}^{3} w_j^{(k)},
+\qquad
+\sigma_j \leftarrow \operatorname{clip}\left(
+0.8\,\sigma_j + 0.2\,\operatorname{sd}_j + 0.02,\ \text{floor},\ 1.2
+\right)
+$$
+
+### Cooling down exploration
+
+Let $S_{\text{best}}$ be the best candidate score seen so far. Mastery
+$m$ measures how close it is to perfect:
+
+$$
+m = \operatorname{clip}\left(\frac{S_{\text{best}} - 14}{16.7 - 14},\ 0,\ 1\right)
+$$
+
+$$
+\text{explore} = 1 - 0.97m,
+\qquad
+\text{floor} = 0.04 + 0.56(1 - m)
+$$
+
+So at $m = 0$ exploration stays at 1.0 with a wide spread floor of
+0.60, and at $m = 1$ it drops to 0.03 with a floor of 0.04. The brain
+only starts settling down once it can already play nearly every serve.
+
+### The two averages on the panel
+
+The average rally is an exponential moving average with factor 0.06:
+
+$$
+A_t = A_{t-1} + 0.06\,(\text{hits}_t - A_{t-1})
+$$
+
+And the perfect rate over the last 120 trials is:
+
+$$
+\text{perfect \%} = 100 \cdot \frac{\#\{\text{hits} \ge 16\}}{\min(\text{trials}, 120)}
+$$
+
+## Settings worth changing
+
+These constants sit near the top of `dish_pong.py`. Press `R` in the
+game after editing so the brain restarts with the new values.
+
+- `MAX_HITS = 16`: raise it (try 40) if you want longer rallies instead
+  of a perfect rally ending the trial.
+- `BALL_SPEED = 500.0`: lower for a slower game, raise for a faster one.
+- `PADDLE_H = 84`: smaller is harder, larger is easier.
+- `TRAIN_LAUNCHES`: add entries to make the brain handle more serve
+  angles and heights.
+- `BALL_RAMP = 1.06`: how much the ball speeds up after each hit.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Use it, remix it, learn from it.
-
-Made with plain Python. Happy experimenting!
+MIT. See [LICENSE](LICENSE).
