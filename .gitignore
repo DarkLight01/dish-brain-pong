@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local scratch file - not part of the project
+learn.py
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
