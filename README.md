@@ -139,33 +139,7 @@ $$
 
 and is clamped so it stays on screen.
 
-### How the ball bounces
-
-Serve speed is 500. On each paddle hit the speed grows by 6%, capped
-at 1000. Where the ball hits the paddle sets the bounce angle. With
-$o$ the hit offset from the paddle centre, normalised by the half
-paddle height of 42:
-
-$$
-o = \mathrm{clip}\left(\frac{y_b - y_p}{42}, -1, 1\right),
-\qquad
-\phi = 0.85\,o
-$$
-
-$$
-s' = \min\left(1000,\ 1.06 \sqrt{v_x^2 + v_y^2}\right),
-\qquad
-v_x' = s' \cos\phi, \qquad
-v_y' = s' \sin\phi
-$$
-
-A centre hit ($o = 0$) sends the ball straight back. An edge hit
-($o = \pm 1$) sends it off at about $0.85$ radians, roughly 49 degrees.
-
-Speed after $n$ hits in a rally is $s_n = \min(1000, 500 \cdot 1.06^n)$,
-which reaches the 1000 cap at around hit 12.
-
-### Scoring a candidate
+### Scoring and updating candidates
 
 Each ball scores its hit count, plus a small bonus for a close miss.
 If $g$ is the vertical distance between ball and paddle centre when
@@ -216,21 +190,6 @@ $$
 So at $m = 0$ exploration stays at 1.0 with a wide spread floor of
 0.60, and at $m = 1$ it drops to 0.03 with a floor of 0.04. The brain
 only starts settling down once it can already play nearly every serve.
-
-### The two averages on the panel
-
-The average rally is an exponential moving average with factor 0.06:
-
-$$
-A_t = A_{t-1} + 0.06\,(\text{hits}_t - A_{t-1})
-$$
-
-And the perfect rate over the last 120 trials, where $N$ is the number
-of trials counted and $N_{16}$ is how many of them reached 16 hits:
-
-$$
-\text{perfect \%} = 100 \cdot \frac{N_{16}}{N}
-$$
 
 ## Settings worth changing
 
