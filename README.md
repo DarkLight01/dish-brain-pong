@@ -100,10 +100,10 @@ $$
 $$
 \mathbf{x} =
 \big[
-\operatorname{clip}(d_y, -1, 1),\
-\operatorname{clip}(\hat{v}_y, -1, 1),\
-\operatorname{clip}(d_x, 0, 1),\
-\operatorname{clip}(\hat{v}_y d_x, -1, 1),\
+\mathrm{clip}(d_y, -1, 1),\
+\mathrm{clip}(\hat{v}_y, -1, 1),\
+\mathrm{clip}(d_x, 0, 1),\
+\mathrm{clip}(\hat{v}_y d_x, -1, 1),\
 1
 \big]
 $$
@@ -147,7 +147,7 @@ $o$ the hit offset from the paddle centre, normalised by the half
 paddle height of 42:
 
 $$
-o = \operatorname{clip}\left(\frac{y_b - y_p}{42}, -1, 1\right),
+o = \mathrm{clip}\left(\frac{y_b - y_p}{42}, -1, 1\right),
 \qquad
 \phi = 0.85\,o
 $$
@@ -193,8 +193,8 @@ disagree with each other:
 $$
 \mu_j^{\text{new}} = \frac{1}{3} \sum_{k=1}^{3} w_j^{(k)},
 \qquad
-\sigma_j \leftarrow \operatorname{clip}\left(
-0.8\,\sigma_j + 0.2\,\operatorname{sd}_j + 0.02,\ \text{floor},\ 1.2
+\sigma_j \leftarrow \mathrm{clip}\left(
+0.8\,\sigma_j + 0.2\,\mathrm{sd}_j + 0.02,\ \text{floor},\ 1.2
 \right)
 $$
 
@@ -204,7 +204,7 @@ Let $S_{\text{best}}$ be the best candidate score seen so far. Mastery
 $m$ measures how close it is to perfect:
 
 $$
-m = \operatorname{clip}\left(\frac{S_{\text{best}} - 14}{16.7 - 14},\ 0,\ 1\right)
+m = \mathrm{clip}\left(\frac{S_{\text{best}} - 14}{16.7 - 14},\ 0,\ 1\right)
 $$
 
 $$
