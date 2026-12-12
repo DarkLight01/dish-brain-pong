@@ -225,10 +225,11 @@ $$
 A_t = A_{t-1} + 0.06\,(\text{hits}_t - A_{t-1})
 $$
 
-And the perfect rate over the last 120 trials is:
+And the perfect rate over the last 120 trials, where $N$ is the number
+of trials counted and $N_{16}$ is how many of them reached 16 hits:
 
 $$
-\text{perfect \%} = 100 \cdot \frac{\#\{\text{hits} \ge 16\}}{\min(\text{trials}, 120)}
+\text{perfect \%} = 100 \cdot \frac{N_{16}}{N}
 $$
 
 ## Settings worth changing
